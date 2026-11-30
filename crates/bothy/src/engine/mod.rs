@@ -281,12 +281,14 @@ async fn push(inner: &Arc<Inner>, db_id: DbId, report: &mut SyncReport) -> Resul
 /// Compaction frees seqs: another install using this id (a restored copy) could upload into one
 /// without a collision, and devices past that seq would never read it. Listings can lag behind
 /// and hide the newer segments that give it away, so this file is read directly before uploading.
-/// A seq above `next_seq` written here can only come from another install.
+/// A device compacts only seqs below its first unconfirmed upload, so an `upto` at or above the
+/// first seq we still have to upload can only come from another install.
 pub(crate) fn compacted_key(db_id: DbId, device: DeviceId) -> String {
     format!("{db_id}/devices/{device}/compacted.json")
 }
 
-/// Forks if another install compacted this id past the seqs we would use next.
+/// Forks if another install compacted this id up to a seq we still have to upload: a packed
+/// seq waiting for upload counts, not only `next_seq`.
 async fn check_compacted(inner: &Arc<Inner>, db_id: DbId, report: &mut SyncReport) -> Result<()> {
     if !inner.store(|s| s.has_outgoing()).await? {
         return Ok(());
@@ -300,7 +302,8 @@ async fn check_compacted(inner: &Arc<Inner>, db_id: DbId, report: &mut SyncRepor
         .ok()
         .and_then(|j| j["upto"].as_u64())
         .unwrap_or(0);
-    if upto >= inner.store(|s| s.next_seq()).await? {
+    let first_unconfirmed = inner.store(|s| s.uploaded_watermark()).await? + 1;
+    if upto >= first_unconfirmed {
         fork(inner, db_id, report).await?;
     }
     Ok(())
