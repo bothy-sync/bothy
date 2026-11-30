@@ -70,11 +70,11 @@ jobs:
       - run: cross build --locked --release -p bothy-cli --target ${{ matrix.target }}
 
   rust-msrv:
-    name: Rust MSRV (1.88)
+    name: Rust MSRV (1.89)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.88
+      - uses: dtolnay/rust-toolchain@1.89
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --all-targets --locked
 

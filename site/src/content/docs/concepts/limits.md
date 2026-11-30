@@ -26,4 +26,4 @@ in the Cloud console.
 ## Platforms
 
 Linux (x86_64, aarch64, armv7), macOS, Windows, Android and iOS. The Rust crates need Rust
-1.88 or newer. On embedded boards, syncing with a kept key peaks below 32 MiB of memory.
+1.89 or newer. On embedded boards, syncing with a kept key peaks below 32 MiB of memory.

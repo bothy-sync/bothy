@@ -80,7 +80,7 @@ can be opened again right after. Calls after `close()` reject with a `BothyError
 
 ## Build and test
 
-You need Rust 1.88 or newer and Node 22 or newer.
+You need Rust 1.89 or newer and Node 22 or newer.
 
 ```sh
 npm ci

@@ -21,7 +21,7 @@ how the repository is laid out, how to build and test each part, and how changes
 
 ## Build and test
 
-You need Rust (stable; the crates support 1.88+). Flutter, Python and Node are only needed for
+You need Rust (stable; the crates support 1.89+). Flutter, Python and Node are only needed for
 their parts.
 
 ```sh
