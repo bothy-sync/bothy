@@ -41,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   (`accessNotConfigured`), instead of a generic refusal.
 - CLI: `bothy auth status` shows the client id and Cloud project of each stored client (text
   and `--json`), so two machines that see different data can be compared at a glance (#92).
+- Minimum supported Rust version is 1.89 (was 1.88), which `rusqlite` 0.41 needs.
 
 ### Fixed
 
@@ -61,6 +62,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   ignore the file (#115).
 - Engine: gap repair only tried the newest snapshot of each device id, which after a restored
   copy can cover less than an older one, so the gap stayed. It now tries all of them (#115).
+
+### Security
+
+- SQLite 3.54.1 (`rusqlite` 0.41, `libsqlite3-sys` 0.39) for RUSTSEC-2026-0459: the bundled
+  SQLite could return uninitialized memory for a database opened with a `-wal` file of a
+  different page size. Bothy only opens its own database, so the exposure was small. `url`
+  2.5.9 for RUSTSEC-2026-0592, which Bothy doesn't call on untrusted input (#137).
 
 ## [0.4.0]
 
