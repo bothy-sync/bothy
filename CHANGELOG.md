@@ -59,7 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
   hid its newer segments, the copy's upload looked normal, and devices past that number never
   read it. Compaction now first writes `devices/<id>/compacted.json`, and a device reads that
   file directly before uploading and takes a new device id if it is behind it. Older versions
-  ignore the file (#115).
+  ignore the file (#115). The check also covers segments the copy had already packed but not
+  yet uploaded; it used to look only at the next number it would pack (#136).
 - Engine: gap repair only tried the newest snapshot of each device id, which after a restored
   copy can cover less than an older one, so the gap stayed. It now tries all of them (#115).
 

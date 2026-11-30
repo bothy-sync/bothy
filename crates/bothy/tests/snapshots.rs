@@ -429,3 +429,118 @@ async fn restored_copy_writing_into_a_compacted_seq_loses_nothing() {
     fresh.join(db_id).await.unwrap();
     same(&a, &fresh).await;
 }
+
+/// A remote that refuses segment uploads, so a device keeps what it packed as pending.
+struct NoSegmentUploads(Arc<FolderRemote>);
+
+#[async_trait]
+impl RemoteStore for NoSegmentUploads {
+    async fn list(&self, prefix: &str) -> bothy::Result<Vec<RemoteEntry>> {
+        self.0.list(prefix).await
+    }
+
+    async fn get(&self, key: &str) -> bothy::Result<Option<Vec<u8>>> {
+        self.0.get(key).await
+    }
+
+    async fn put_new(
+        &self,
+        key: &str,
+        data: &[u8],
+        reservation: Option<&str>,
+    ) -> bothy::Result<PutOutcome> {
+        if key.contains("/seg-") {
+            return Err(bothy::Error::new(
+                bothy::ErrorKind::Offline,
+                "segment uploads are off",
+            ));
+        }
+        self.0.put_new(key, data, reservation).await
+    }
+
+    async fn delete(&self, key: &str) -> bothy::Result<()> {
+        self.0.delete(key).await
+    }
+}
+
+/// Like the test above, but the copy had already packed the seqs before the original compacted
+/// them: they wait as pending uploads below its `next_seq`, and still must not reach the remote.
+#[tokio::test]
+async fn restored_copy_with_packed_seqs_does_not_upload_into_compacted_ones() {
+    let env = Env::new();
+    let a = env.open("a").await;
+    let db_id = a.init().await.unwrap();
+    let b = env.open("b").await;
+    b.join(db_id).await.unwrap();
+    write_n(&a, 0, 1).await;
+    let id = a.device_id();
+    drop(a);
+    std::fs::copy(env.path("a"), env.path("copy")).unwrap();
+
+    // The copy packs n0 and its own write as seqs 1 and 2, but can't upload them yet.
+    let copy = Database::open(
+        env.config("copy"),
+        Arc::new(NoSegmentUploads(env.remote.clone())),
+    )
+    .await
+    .unwrap();
+    copy.collection("notes")
+        .unwrap()
+        .put("from_copy", json!({"v": 1}))
+        .await
+        .unwrap();
+    assert!(copy.sync().await.is_err());
+    drop(copy);
+
+    // The original uploads n0, n1 and n2 as seqs 1 to 3, and compacts 1 and 2.
+    let a = env.open("a").await;
+    write_n(&a, 1, 2).await;
+    a.sync().await.unwrap();
+    b.sync().await.unwrap();
+    a.snapshot().await.unwrap();
+    env.advance(2 * DAY);
+    let compacted = a.compact(false).await.unwrap();
+    assert_eq!(compacted.segments.len(), 2, "{compacted:?}");
+
+    // Its newer seq 3 is hidden, so only compacted.json can give the original away.
+    let lagging = Arc::new(LaggingList {
+        inner: env.remote.clone(),
+        hidden: Mutex::new(Some(id.to_hex())),
+    });
+    let copy = Database::open(env.config("copy"), lagging.clone())
+        .await
+        .unwrap();
+    let report = copy.sync().await.unwrap();
+    assert!(
+        report.forked_to.is_some(),
+        "a pending seq at or below the compacted one forks"
+    );
+    for seq in [1, 2] {
+        assert!(
+            env.remote
+                .get(&format!("{db_id}/devices/{id}/seg-{seq:016x}.bseg"))
+                .await
+                .unwrap()
+                .is_none(),
+            "nothing went into freed seq {seq}"
+        );
+    }
+    *lagging.hidden.lock().unwrap() = None;
+
+    for _ in 0..2 {
+        a.sync().await.unwrap();
+        b.sync().await.unwrap();
+        copy.sync().await.unwrap();
+    }
+    for db in [&a, &b, &copy] {
+        let notes = db.collection("notes").unwrap();
+        assert!(notes.get("from_copy").await.unwrap().is_some());
+        assert!(notes.get("n2").await.unwrap().is_some(), "the original's");
+    }
+    same(&a, &b).await;
+    same(&a, &copy).await;
+
+    let fresh = env.open("fresh").await;
+    fresh.join(db_id).await.unwrap();
+    same(&a, &fresh).await;
+}
