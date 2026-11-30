@@ -130,7 +130,7 @@ bridge. A C ABI is in [`crates/bothy-ffi`](crates/bothy-ffi) (early, not publish
 
 ## Minimum supported Rust version
 
-The Rust crates build with Rust **1.88** or newer. Raising the MSRV is not a breaking change
+The Rust crates build with Rust **1.89** or newer. Raising the MSRV is not a breaking change
 before 1.0, but it is always noted in the [changelog](CHANGELOG.md).
 
 ## Documentation and contributing
